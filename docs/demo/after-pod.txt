@@ -1,0 +1,39 @@
+$ kubectl why pod/too-big
+pod/too-big  namespace why-e2e
+
+✗ error  Pending: insufficient cpu on 3/3 nodes  [sched-insufficient-resources]
+   No node has enough free cpu for this pod's requests. Requests are reserved, not measured: a node
+   is full when the sum of its pods' requests reaches its allocatable, however idle it is. The cpu
+   request is larger than any single node's total allocatable, so it can never fit without bigger
+   nodes.
+   Evidence
+     • spec.nodeName is empty: the pod fits on 0 of 3 nodes
+     • pod requests (all containers, as the scheduler counts them): cpu=8, memory=1Gi
+     • node node-a: cpu: needs 8, 2 free of 2 allocatable (short by 6)
+     • node node-b: cpu: needs 8, 2 free of 2 allocatable (short by 6)
+     • node node-c: cpu: needs 8, 2 free of 2 allocatable (short by 6)
+   Fix
+     → The cpu request exceeds every node's allocatable: either it is a typo (e.g. `8` cores instead of `800m`, `16Gi` instead of `1.6Gi`) or you need a node pool with bigger machines.
+     → Lower the pod's requests to what it really uses (check with `kubectl top pod` if metrics-server is installed).
+     → Or add capacity: a bigger node pool, or let the cluster autoscaler add nodes.
+     → Or free room: scale down or evict lower-priority workloads on these nodes.
+   Verify
+     $ kubectl describe nodes | grep -A 8 'Allocated resources'
+     $ kubectl get pod too-big -n why-e2e -o jsonpath='{range .spec.containers[*]}{.name}{"\t"}{.resources}{"\n"}{end}'
+     $ kubectl get events -n why-e2e --field-selector involvedObject.name=too-big,reason=FailedScheduling
+
+✗ error  Pending: untolerated taint dedicated=db:NoSchedule, node.kubernetes.io/not-ready:NoSchedule on 2/3 nodes  [sched-taint-untolerated]
+   A NoSchedule or NoExecute taint keeps pods off a node unless the pod has a matching toleration.
+   Every node is tainted and the pod tolerates none of them.
+   Evidence
+     • spec.nodeName is empty: the pod fits on 0 of 3 nodes
+     • node node-b: untolerated taint dedicated=db:NoSchedule
+     • node node-c: untolerated taint node.kubernetes.io/not-ready:NoSchedule
+     • spec.tolerations: node.kubernetes.io/not-ready Exists :NoExecute; node.kubernetes.io/unreachable Exists :NoExecute
+   Fix
+     → `node.kubernetes.io/not-ready` is set by Kubernetes itself because of the node's condition. Fix the node (kubectl why node/<name>) rather than tolerating it.
+     → If the pod is meant to run on those nodes, add a toleration to the pod template: tolerations: [{key: "dedicated", operator: Equal, value: "db", effect: NoSchedule}]
+     → If the taint is left over (for example a finished maintenance), remove it: kubectl taint nodes <node> dedicated:NoSchedule-
+   Verify
+     $ kubectl get nodes -o custom-columns=NAME:.metadata.name,TAINTS:.spec.taints
+     $ kubectl get events -n why-e2e --field-selector involvedObject.name=too-big,reason=FailedScheduling

@@ -1,0 +1,22 @@
+$ kubectl why -A
+NAMESPACE  OBJECT                   SEVERITY   WHY
+-          node/node-c              error      NotReady (False): KubeletNotReady
+why-e2e    deploy/api               error      Rollout stuck: no progress for 600s (ProgressDeadlineExceeded) (+1 more)
+why-e2e    pod/api-7c5d9f8b6-aaaaa  error      ErrImagePull: image tag or repository not found for container "api" (ghcr.io/acme/api:2.0.0-rc1)
+why-e2e    pod/api-7c5d9f8b6-bbbbb  error      ErrImagePull: image tag or repository not found for container "api" (ghcr.io/acme/api:2.0.0-rc1)
+why-e2e    pod/api-ready            error      Not ready: readiness probe failing for container "app"
+why-e2e    pod/bad-affinity         error      Pending: required node affinity matches none of 3 nodes (+1 more)
+why-e2e    pod/checkout             error      CrashLoopBackOff: container "app" application error (code 1)
+why-e2e    pod/db-0                 error      Pending: nodeSelector topology.kubernetes.io/zone=eu-1b matches 1 of 3 nodes (+1 more)
+why-e2e    pod/indexer              error      OOMKilled: container "app" exceeded its memory limit 512Mi (4 restarts)
+why-e2e    pod/needs-ssd            error      Pending: nodeSelector disktype=ssd matches 0 of 3 nodes (+1 more)
+why-e2e    pod/payments             error      ConfigMap "payments-config" does not exist (+1 more)
+why-e2e    pod/postgres-0           error      Pending: PersistentVolumeClaim "data-postgres-0" is not bound
+why-e2e    pod/puller               error      ImagePullBackOff: image tag or repository not found for container "app" (nginx:1.99.0)
+why-e2e    pod/too-big              error      Pending: insufficient cpu on 3/3 nodes (+1 more)
+why-e2e    pvc/data-postgres-0      error      Pending: StorageClass "fast-ssd" does not exist
+why-e2e    svc/frontend             error      No endpoints: selector app=webapp matches no pods
+why-e2e    svc/web-metrics          error      Port 9090: named targetPort "metrics" is not a container port name in the selected pods
+why-quota  deploy/reports           error      2 replica(s) missing: ResourceQuota compute has no room for another pod (+2 more)
+
+18 of 23 objects in all namespaces have problems. Run `kubectl why <object> -n <namespace>` for evidence and fixes.

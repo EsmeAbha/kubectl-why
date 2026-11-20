@@ -1,0 +1,45 @@
+# Krew plugin manifest. Not submitted to krew-index yet.
+# The {{ addURIAndSha ... }} templates are filled in per release by krew-release-bot
+# (https://github.com/rajatjindal/krew-release-bot) from the GoReleaser archives.
+apiVersion: krew.googlecontainertools.github.com/v1alpha2
+kind: Plugin
+metadata:
+  name: why
+spec:
+  version: {{ .TagName }}
+  homepage: https://github.com/EsmeAbha/kubectl-why
+  shortDescription: Explain why a pod, deployment, service, PVC or node is unhealthy
+  description: |
+    kubectl why reads pods, events, nodes, owner chains, PVCs, endpoints and container
+    statuses and tells you in plain English why a workload is unhealthy: the cause, the
+    exact fields and events that prove it, the fix, and the kubectl command that verifies
+    it. Covers scheduling (insufficient resources per node, taints, affinity, topology
+    spread, unbound PVCs), image pulls (bad tag vs auth vs unreachable registry),
+    CrashLoopBackOff with exit codes and last log lines, OOMKilled, probes, missing
+    ConfigMaps/Secrets/keys, stuck rollouts, Services with no endpoints and node
+    conditions. Deterministic rules, no LLM, read-only. `kubectl why -A` lists everything
+    unhealthy in the cluster with a one-line reason.
+  caveats: |
+    kubectl-why only reads (get/list, plus pods/log for crash findings). For the least
+    privilege it needs, see docs/rbac-readonly.yaml in the repository.
+  platforms:
+  - selector:
+      matchLabels: {os: linux, arch: amd64}
+    {{ addURIAndSha "https://github.com/EsmeAbha/kubectl-why/releases/download/{{ .TagName }}/kubectl-why_{{ .TagName }}_linux_amd64.tar.gz" .TagName }}
+    bin: kubectl-why
+  - selector:
+      matchLabels: {os: linux, arch: arm64}
+    {{ addURIAndSha "https://github.com/EsmeAbha/kubectl-why/releases/download/{{ .TagName }}/kubectl-why_{{ .TagName }}_linux_arm64.tar.gz" .TagName }}
+    bin: kubectl-why
+  - selector:
+      matchLabels: {os: darwin, arch: amd64}
+    {{ addURIAndSha "https://github.com/EsmeAbha/kubectl-why/releases/download/{{ .TagName }}/kubectl-why_{{ .TagName }}_darwin_amd64.tar.gz" .TagName }}
+    bin: kubectl-why
+  - selector:
+      matchLabels: {os: darwin, arch: arm64}
+    {{ addURIAndSha "https://github.com/EsmeAbha/kubectl-why/releases/download/{{ .TagName }}/kubectl-why_{{ .TagName }}_darwin_arm64.tar.gz" .TagName }}
+    bin: kubectl-why
+  - selector:
+      matchLabels: {os: windows, arch: amd64}
+    {{ addURIAndSha "https://github.com/EsmeAbha/kubectl-why/releases/download/{{ .TagName }}/kubectl-why_{{ .TagName }}_windows_amd64.zip" .TagName }}
+    bin: kubectl-why.exe

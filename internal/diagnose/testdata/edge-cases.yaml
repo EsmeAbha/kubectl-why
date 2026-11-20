@@ -1,0 +1,106 @@
+# Rules for the less common cases.
+apiVersion: v1
+kind: Node
+metadata: {name: worker-1, labels: {kubernetes.io/hostname: worker-1}}
+status:
+  allocatable: {cpu: "4", memory: 16Gi, pods: "110"}
+  conditions: [{type: Ready, status: "True"}]
+---
+# Required pod anti-affinity is not modelled: the scheduler's message is quoted instead.
+apiVersion: v1
+kind: Pod
+metadata: {name: zk-1, namespace: data, labels: {app: zk}}
+spec:
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector: {matchLabels: {app: zk}}
+        topologyKey: kubernetes.io/hostname
+  containers: [{name: zk, image: "zookeeper:3.9.3"}]
+status:
+  phase: Pending
+  conditions:
+  - type: PodScheduled
+    status: "False"
+    reason: Unschedulable
+    message: '0/1 nodes are available: 1 node(s) didn''t match pod anti-affinity rules. preemption: 0/1 nodes are available: 1 No preemption victims found for incoming pod.'
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata: {name: nfs-small}
+spec:
+  capacity: {storage: 5Gi}
+  accessModes: [ReadWriteMany]
+  nfs: {server: 10.0.0.5, path: /exports/a}
+status: {phase: Available}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: shared, namespace: data}
+spec:
+  storageClassName: ""
+  accessModes: [ReadWriteMany]
+  resources: {requests: {storage: 20Gi}}
+status: {phase: Pending}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: old-data, namespace: data}
+spec:
+  storageClassName: ""
+  volumeName: pvc-0d1e2f
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+status: {phase: Lost}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: jvm-app-0, namespace: data}
+spec:
+  nodeName: worker-1
+  containers:
+  - name: app
+    image: ghcr.io/acme/jvm-app:4.0.0
+    startupProbe: {httpGet: {path: /actuator/health, port: 8080}, periodSeconds: 5, failureThreshold: 6}
+status:
+  phase: Running
+  containerStatuses:
+  - name: app
+    image: x
+    imageID: x
+    ready: false
+    started: false
+    restartCount: 2
+    state: {running: {startedAt: "2026-11-20T11:59:00Z"}}
+    lastState: {terminated: {exitCode: 143, reason: Error, startedAt: "2026-11-20T11:58:00Z", finishedAt: "2026-11-20T11:58:35Z"}}
+---
+apiVersion: v1
+kind: Event
+metadata: {name: jvm-app-0.1, namespace: data}
+involvedObject: {kind: Pod, name: jvm-app-0, namespace: data, fieldPath: "spec.containers{app}"}
+reason: Unhealthy
+type: Warning
+message: 'Startup probe failed: Get "http://10.244.1.40:8080/actuator/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)'
+count: 14
+lastTimestamp: "2026-11-20T11:59:50Z"
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: net-broken, namespace: data}
+spec:
+  nodeName: worker-1
+  containers: [{name: app, image: "nginx:1.27.3"}]
+status:
+  phase: Pending
+  containerStatuses:
+  - {name: app, image: "nginx:1.27.3", imageID: "", ready: false, restartCount: 0, state: {waiting: {reason: ContainerCreating}}}
+---
+apiVersion: v1
+kind: Event
+metadata: {name: net-broken.1, namespace: data}
+involvedObject: {kind: Pod, name: net-broken, namespace: data}
+reason: FailedCreatePodSandBox
+type: Warning
+message: 'Failed to create pod sandbox: rpc error: code = Unknown desc = failed to setup network for sandbox "4f1c": plugin type="aws-cni" name="aws-cni" failed (add): add cmd: failed to assign an IP address to container'
+count: 31
+lastTimestamp: "2026-11-20T11:59:40Z"

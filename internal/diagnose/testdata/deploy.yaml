@@ -1,0 +1,145 @@
+# A rollout stuck on a bad image tag: revision 2's three pods are in ImagePullBackOff,
+# revision 1's pods still serve. The PDB demands all 3 replicas, so drains hang too.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: api, namespace: shop, uid: d0000000-0000-0000-0000-000000000001, generation: 4}
+spec:
+  replicas: 3
+  progressDeadlineSeconds: 600
+  selector: {matchLabels: {app: api}}
+  template:
+    metadata: {labels: {app: api}}
+    spec:
+      containers: [{name: api, image: "ghcr.io/acme/api:1.9.0-rc1", resources: {requests: {cpu: 250m, memory: 256Mi}}}]
+status:
+  observedGeneration: 4
+  replicas: 6
+  updatedReplicas: 3
+  readyReplicas: 3
+  availableReplicas: 3
+  unavailableReplicas: 3
+  conditions:
+  - {type: Available, status: "True", reason: MinimumReplicasAvailable, message: Deployment has minimum availability.}
+  - type: Progressing
+    status: "False"
+    reason: ProgressDeadlineExceeded
+    message: ReplicaSet "api-6f9c8d7b5" has timed out progressing.
+---
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: api-6f9c8d7b5
+  namespace: shop
+  uid: r0000000-0000-0000-0000-000000000002
+  annotations: {deployment.kubernetes.io/revision: "2"}
+  ownerReferences: [{apiVersion: apps/v1, kind: Deployment, name: api, uid: d0000000-0000-0000-0000-000000000001, controller: true}]
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: api, pod-template-hash: 6f9c8d7b5}}
+  template:
+    metadata: {labels: {app: api, pod-template-hash: 6f9c8d7b5}}
+    spec: {containers: [{name: api, image: "ghcr.io/acme/api:1.9.0-rc1"}]}
+---
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: api-5b8d6c4f9
+  namespace: shop
+  uid: r0000000-0000-0000-0000-000000000001
+  annotations: {deployment.kubernetes.io/revision: "1"}
+  ownerReferences: [{apiVersion: apps/v1, kind: Deployment, name: api, uid: d0000000-0000-0000-0000-000000000001, controller: true}]
+spec:
+  replicas: 3
+  selector: {matchLabels: {app: api, pod-template-hash: 5b8d6c4f9}}
+  template:
+    metadata: {labels: {app: api, pod-template-hash: 5b8d6c4f9}}
+    spec: {containers: [{name: api, image: "ghcr.io/acme/api:1.8.0"}]}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-6f9c8d7b5-aaaaa
+  namespace: shop
+  labels: {app: api, pod-template-hash: 6f9c8d7b5}
+  ownerReferences: [{apiVersion: apps/v1, kind: ReplicaSet, name: api-6f9c8d7b5, uid: r0000000-0000-0000-0000-000000000002, controller: true}]
+spec: {nodeName: worker-1, containers: [{name: api, image: "ghcr.io/acme/api:1.9.0-rc1"}]}
+status:
+  phase: Pending
+  containerStatuses:
+  - {name: api, image: "ghcr.io/acme/api:1.9.0-rc1", imageID: "", ready: false, restartCount: 0, state: {waiting: {reason: ErrImagePull, message: 'rpc error: code = NotFound desc = failed to pull and unpack image "ghcr.io/acme/api:1.9.0-rc1": failed to resolve reference "ghcr.io/acme/api:1.9.0-rc1": ghcr.io/acme/api:1.9.0-rc1: not found'}}}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-6f9c8d7b5-bbbbb
+  namespace: shop
+  labels: {app: api, pod-template-hash: 6f9c8d7b5}
+  ownerReferences: [{apiVersion: apps/v1, kind: ReplicaSet, name: api-6f9c8d7b5, uid: r0000000-0000-0000-0000-000000000002, controller: true}]
+spec: {nodeName: worker-2, containers: [{name: api, image: "ghcr.io/acme/api:1.9.0-rc1"}]}
+status:
+  phase: Pending
+  containerStatuses:
+  - {name: api, image: "ghcr.io/acme/api:1.9.0-rc1", imageID: "", ready: false, restartCount: 0, state: {waiting: {reason: ErrImagePull, message: 'rpc error: code = NotFound desc = failed to pull and unpack image "ghcr.io/acme/api:1.9.0-rc1": failed to resolve reference "ghcr.io/acme/api:1.9.0-rc1": ghcr.io/acme/api:1.9.0-rc1: not found'}}}
+---
+# An old-revision pod: healthy and must not be reported under the rollout.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-5b8d6c4f9-zzzzz
+  namespace: shop
+  labels: {app: api, pod-template-hash: 5b8d6c4f9}
+  ownerReferences: [{apiVersion: apps/v1, kind: ReplicaSet, name: api-5b8d6c4f9, uid: r0000000-0000-0000-0000-000000000001, controller: true}]
+spec: {nodeName: worker-1, containers: [{name: api, image: "ghcr.io/acme/api:1.8.0"}]}
+status:
+  phase: Running
+  conditions: [{type: Ready, status: "True"}]
+  containerStatuses:
+  - {name: api, image: "ghcr.io/acme/api:1.8.0", imageID: x, ready: true, restartCount: 0, state: {running: {startedAt: "2026-11-10T00:00:00Z"}}}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: api, namespace: shop}
+spec:
+  minAvailable: 3
+  selector: {matchLabels: {app: api}}
+---
+# A second Deployment that cannot get its replicas because the namespace quota is used up.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: reports, namespace: shop, uid: d0000000-0000-0000-0000-000000000003, generation: 1}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: reports}}
+  template:
+    metadata: {labels: {app: reports}}
+    spec:
+      containers: [{name: reports, image: "ghcr.io/acme/reports:1.0.0", resources: {requests: {cpu: 500m, memory: 512Mi}, limits: {cpu: "1", memory: 512Mi}}}]
+status:
+  observedGeneration: 1
+  replicas: 0
+  conditions:
+  - type: ReplicaFailure
+    status: "True"
+    reason: FailedCreate
+    message: 'pods "reports-7c9d8f6b4-" is forbidden: exceeded quota: compute, requested: requests.cpu=500m, used: requests.cpu=8, limited: requests.cpu=8'
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata: {name: compute, namespace: shop}
+spec:
+  hard: {requests.cpu: "8", requests.memory: 32Gi, pods: "50"}
+status:
+  hard: {requests.cpu: "8", requests.memory: 32Gi, pods: "50"}
+  used: {requests.cpu: "8", requests.memory: 20Gi, pods: "31"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: frozen, namespace: shop, generation: 7}
+spec:
+  replicas: 1
+  paused: true
+  selector: {matchLabels: {app: frozen}}
+  template:
+    metadata: {labels: {app: frozen}}
+    spec: {containers: [{name: f, image: "nginx:1.27.3"}]}
+status: {observedGeneration: 6, replicas: 1, availableReplicas: 1, readyReplicas: 1, updatedReplicas: 0}

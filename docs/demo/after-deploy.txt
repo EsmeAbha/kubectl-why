@@ -1,0 +1,45 @@
+$ kubectl why deploy/api
+deploy/api  namespace why-e2e
+
+✗ error  Rollout stuck: no progress for 600s (ProgressDeadlineExceeded)  [rollout-progress-deadline]
+   The new ReplicaSet's pods did not become available within progressDeadlineSeconds. Kubernetes
+   does not roll back by itself; old pods keep serving if maxUnavailable allowed them to stay. The
+   pod findings below say why the new pods are not available.
+   Evidence
+     • status.conditions[Progressing]: False ProgressDeadlineExceeded: ReplicaSet "api-7c5d9f8b6" has timed out progressing.
+     • spec.progressDeadlineSeconds: 600
+     • replicas: desired=2 updated=2 ready=0 available=0 unavailable=2 (observedGeneration 1 of 1)
+     • pod/api-7c5d9f8b6-aaaaa: ErrImagePull: image tag or repository not found for container "api" (ghcr.io/acme/api:2.0.0-rc1)
+   Fix
+     → Fix the pod problem below and the rollout resumes on its own, or
+     → roll back: kubectl rollout undo deploy/api -n why-e2e
+   Verify
+     $ kubectl rollout status deploy/api -n why-e2e --timeout=10s
+     $ kubectl get deploy api -n why-e2e -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+
+✗ error  pod/api-7c5d9f8b6-aaaaa: ErrImagePull: image tag or repository not found for container "api" (ghcr.io/acme/api:2.0.0-rc1)  [image-pull]
+   also affects: pod/api-7c5d9f8b6-bbbbb
+   The registry answered, and has no image with this name and tag (or digest).
+   Evidence
+     • status.containerStatuses[api].state.waiting: reason=ErrImagePull message="rpc error: code = NotFound desc = failed to pull and unpack image \"ghcr.io/acme/api:2.0.0-rc1\": failed to resolve reference \"ghcr.io/acme/api:2.0.0-rc1\": ghcr.io/acme/api:2.0.0-rc1: not found"
+     • image: ghcr.io/acme/api:2.0.0-rc1, imagePullPolicy: IfNotPresent
+     • event Warning Failed: Failed to pull image "ghcr.io/acme/api:2.0.0-rc1": rpc error: code = NotFound desc = failed to pull and unpack image "ghcr.io/acme/api:2.0.0-rc1": failed to resolve reference "ghcr.io/acme/api:2.0.0-rc1": ghcr.io/acme/api:2.0.0-rc1: not found (x5, last 2s ago)
+   Fix
+     → Check the tag exists: list tags in the registry, or `crane ls <repo>` / `docker manifest inspect <image>`.
+     → A CI pipeline that has not pushed yet, or a typo in the tag, are the usual causes.
+   Verify
+     $ kubectl get events -n why-e2e --field-selector involvedObject.name=api-7c5d9f8b6-aaaaa,reason=Failed
+     $ kubectl get pod api-7c5d9f8b6-aaaaa -n why-e2e -o jsonpath='{.spec.imagePullSecrets}'
+
+! warning  PodDisruptionBudget api allows 0 disruptions: node drains will hang  [rollout-pdb-blocks-eviction]
+   Evictions (kubectl drain, node upgrades, the cluster autoscaler scaling down) go through the
+   PodDisruptionBudget, and this one allows none, so they retry forever. Note that a Deployment
+   rollout itself does not go through the PDB; maxUnavailable/maxSurge govern it.
+   Evidence
+     • pdb/api: minAvailable=2, selects this deployment's pods
+     • minAvailable 2 >= replicas 2: it can never allow an eviction
+   Fix
+     → Allow at least one disruption: with N replicas use minAvailable N-1 or maxUnavailable 1 (or run more replicas).
+     → If pods are unhealthy, fix them first: unhealthy pods count against the budget (or set unhealthyPodEvictionPolicy: AlwaysAllow).
+   Verify
+     $ kubectl get pdb api -n why-e2e

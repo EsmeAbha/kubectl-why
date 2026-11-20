@@ -1,0 +1,16 @@
+{
+  "name": "kubectl-why",
+  "description": "kubectl-why: plain-English, evidence-backed answers for why Kubernetes workloads are unhealthy.",
+  "owner": {
+    "name": "Esm-E Moula Chowdhury Abha",
+    "url": "https://github.com/EsmeAbha"
+  },
+  "plugins": [
+    {
+      "name": "kubectl-why",
+      "source": "./",
+      "description": "/why command, k8s-troubleshoot skill and read-only MCP server for diagnosing unhealthy pods, deployments, services, PVCs and nodes.",
+      "version": "0.1.0"
+    }
+  ]
+}

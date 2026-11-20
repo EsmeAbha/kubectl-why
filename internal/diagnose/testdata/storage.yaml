@@ -1,0 +1,86 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: standard-rwo}
+provisioner: pd.csi.storage.gke.io
+volumeBindingMode: WaitForFirstConsumer
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata: {name: premium-immediate}
+provisioner: ebs.csi.aws.com
+volumeBindingMode: Immediate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: data-postgres-0, namespace: db, creationTimestamp: "2026-11-20T11:00:00Z"}
+spec:
+  storageClassName: fast-ssd
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 50Gi}}
+status: {phase: Pending}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: uploads, namespace: db, creationTimestamp: "2026-11-20T11:00:00Z"}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+status: {phase: Pending}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: archive, namespace: db, creationTimestamp: "2026-11-20T11:00:00Z"}
+spec:
+  storageClassName: premium-immediate
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 20000Gi}}
+status: {phase: Pending}
+---
+apiVersion: v1
+kind: Event
+metadata: {name: archive.1, namespace: db}
+involvedObject: {kind: PersistentVolumeClaim, name: archive, namespace: db}
+reason: ProvisioningFailed
+type: Warning
+source: {component: ebs.csi.aws.com_ebs-csi-controller-6c9f_7e1a}
+message: 'failed to provision volume with StorageClass "premium-immediate": rpc error: code = InvalidArgument desc = Could not create volume "pvc-1b2c": InvalidParameterValue: Volume of 20000GiB is too large for volume type gp3; maximum is 16384 GiB'
+count: 6
+lastTimestamp: "2026-11-20T11:58:00Z"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: cache, namespace: db}
+spec:
+  storageClassName: standard-rwo
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 5Gi}}
+status: {phase: Pending}
+---
+apiVersion: v1
+kind: Node
+metadata: {name: worker-1}
+status:
+  allocatable: {cpu: "4", memory: 16Gi, pods: "110"}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: postgres-0, namespace: db}
+spec:
+  containers: [{name: postgres, image: "postgres:17.2"}]
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: data-postgres-0}
+status:
+  phase: Pending
+  conditions:
+  - {type: PodScheduled, status: "False", reason: Unschedulable, message: '0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.'}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: redis-0, namespace: db}
+spec:
+  containers: [{name: redis, image: "redis:7.4.1"}]
+  volumes:
+  - name: data
+    persistentVolumeClaim: {claimName: redis-data-redis-0}
+status: {phase: Pending}

@@ -1,0 +1,142 @@
+# Kubelet-side container states, as `kubectl get pod -o yaml` shows them.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: checkout-6b7d9c-4tq8z
+  namespace: shop
+  annotations:
+    test.kubectl-why/previous-log: |
+      {"level":"info","ts":"2026-11-20T11:58:01Z","msg":"starting checkout service","version":"3.4.0"}
+      {"level":"info","ts":"2026-11-20T11:58:01Z","msg":"loading config from /etc/checkout/config.yaml"}
+      {"level":"error","ts":"2026-11-20T11:58:06Z","msg":"failed to connect to postgres","error":"dial tcp 10.96.12.4:5432: connect: connection refused"}
+      {"level":"fatal","ts":"2026-11-20T11:58:06Z","msg":"cannot start without database"}
+spec:
+  nodeName: worker-2
+  containers:
+  - name: checkout
+    image: ghcr.io/acme/checkout:3.4.0
+    resources: {requests: {cpu: 200m, memory: 256Mi}, limits: {memory: 512Mi}}
+status:
+  phase: Running
+  containerStatuses:
+  - name: checkout
+    image: ghcr.io/acme/checkout:3.4.0
+    imageID: ghcr.io/acme/checkout@sha256:4f9a0c6e1b2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f
+    ready: false
+    restartCount: 9
+    started: false
+    state:
+      waiting: {reason: CrashLoopBackOff, message: 'back-off 5m0s restarting failed container=checkout pod=checkout-6b7d9c-4tq8z_shop(5e0b...)'}
+    lastState:
+      terminated:
+        exitCode: 1
+        reason: Error
+        startedAt: "2026-11-20T11:58:01Z"
+        finishedAt: "2026-11-20T11:58:06Z"
+        containerID: containerd://8c1f
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: search-indexer-0
+  namespace: shop
+  annotations:
+    test.kubectl-why/previous-log: |
+      [2026-11-20T11:50:12Z] INFO  loading index segments: 412
+      [2026-11-20T11:50:40Z] INFO  heap after load: 498 MiB
+spec:
+  nodeName: worker-3
+  containers:
+  - name: indexer
+    image: ghcr.io/acme/indexer:1.2.0
+    resources: {requests: {cpu: 500m, memory: 256Mi}, limits: {cpu: "1", memory: 512Mi}}
+status:
+  phase: Running
+  containerStatuses:
+  - name: indexer
+    image: ghcr.io/acme/indexer:1.2.0
+    imageID: ghcr.io/acme/indexer@sha256:aa
+    ready: false
+    restartCount: 6
+    state:
+      waiting: {reason: CrashLoopBackOff, message: back-off 2m40s restarting failed container}
+    lastState:
+      terminated:
+        exitCode: 137
+        reason: OOMKilled
+        startedAt: "2026-11-20T11:50:10Z"
+        finishedAt: "2026-11-20T11:50:44Z"
+---
+# runc cannot exec the command: the image has no gunicorn on PATH.
+apiVersion: v1
+kind: Pod
+metadata: {name: web-py-5f6d-k2m9x, namespace: shop}
+spec:
+  nodeName: worker-1
+  containers:
+  - name: web
+    image: python:3.13-slim
+    command: [gunicorn]
+    args: ["app:app", "--bind", "0.0.0.0:8000"]
+status:
+  phase: Running
+  containerStatuses:
+  - name: web
+    image: python:3.13-slim
+    imageID: docker.io/library/python@sha256:bb
+    ready: false
+    restartCount: 3
+    state:
+      waiting: {reason: CrashLoopBackOff, message: back-off 40s restarting failed container}
+    lastState:
+      terminated:
+        exitCode: 128
+        reason: StartError
+        message: 'failed to create containerd task: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: exec: "gunicorn": executable file not found in $PATH: unknown'
+        startedAt: "1970-01-01T00:00:00Z"
+        finishedAt: "2026-11-20T11:59:00Z"
+---
+# Exits 0 in a loop: a script that finishes under a Deployment.
+apiVersion: v1
+kind: Pod
+metadata: {name: migrate-7c4b-zz9qq, namespace: shop, annotations: {test.kubectl-why/previous-log: "migrations applied: 0 pending\n"}}
+spec:
+  nodeName: worker-1
+  containers:
+  - {name: migrate, image: ghcr.io/acme/migrate:1.0.0}
+status:
+  phase: Running
+  containerStatuses:
+  - name: migrate
+    image: ghcr.io/acme/migrate:1.0.0
+    imageID: x
+    ready: false
+    restartCount: 12
+    state:
+      waiting: {reason: CrashLoopBackOff, message: back-off 5m0s restarting failed container}
+    lastState:
+      terminated: {exitCode: 0, reason: Completed, startedAt: "2026-11-20T11:55:00Z", finishedAt: "2026-11-20T11:55:01Z"}
+---
+# A healthy pod that restarted once, long ago, and is fine now: must not be flagged.
+apiVersion: v1
+kind: Pod
+metadata: {name: cart-5d6f-healthy, namespace: shop}
+spec:
+  nodeName: worker-1
+  containers:
+  - {name: cart, image: ghcr.io/acme/cart:2.0.0}
+status:
+  phase: Running
+  conditions:
+  - {type: Ready, status: "True"}
+  containerStatuses:
+  - name: cart
+    image: ghcr.io/acme/cart:2.0.0
+    imageID: x
+    ready: true
+    started: true
+    restartCount: 1
+    state:
+      running: {startedAt: "2026-11-18T09:00:00Z"}
+    lastState:
+      terminated: {exitCode: 1, reason: Error, startedAt: "2026-11-18T08:59:00Z", finishedAt: "2026-11-18T08:59:58Z"}

@@ -1,0 +1,45 @@
+# Least-privilege, read-only access for kubectl-why (CLI and MCP server).
+#
+# Only get/list, and Secrets are `get` only: kubectl-why reads a Secret by name when a pod
+# references it, to check that the referenced keys exist. It prints key names, never values.
+# Drop the secrets rule if you prefer; the Secret checks are then skipped with a warning.
+#
+# The envtest suite (test/integration) runs every kubectl-why command under exactly this
+# ClusterRole, and checks the API server's audit log for any write.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubectl-why-reader
+rules:
+- apiGroups: [""]
+  resources: [pods, pods/log, nodes, events, persistentvolumeclaims, persistentvolumes, configmaps, services, resourcequotas, limitranges]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [secrets]
+  verbs: [get]
+- apiGroups: [apps]
+  resources: [deployments, replicasets]
+  verbs: [get, list]
+- apiGroups: [discovery.k8s.io]
+  resources: [endpointslices]
+  verbs: [get, list]
+- apiGroups: [policy]
+  resources: [poddisruptionbudgets]
+  verbs: [get, list]
+- apiGroups: [storage.k8s.io]
+  resources: [storageclasses]
+  verbs: [get, list]
+---
+# Example binding: give a group of people (or an agent's identity) the role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubectl-why-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubectl-why-reader
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: kubectl-why-readers

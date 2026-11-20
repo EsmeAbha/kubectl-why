@@ -1,0 +1,51 @@
+# GoReleaser v2. Configuration only: no release has been made.
+#   goreleaser release --snapshot --clean   # local dry run
+version: 2
+
+project_name: kubectl-why
+
+before:
+  hooks:
+    - go mod tidy
+    - go test ./internal/...
+
+builds:
+  - id: kubectl-why
+    main: ./cmd/kubectl-why
+    binary: kubectl-why
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X github.com/EsmeAbha/kubectl-why/internal/cli.Version={{ .Tag }}
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: default
+    # Names must match the URIs in .krew.yaml.
+    name_template: "kubectl-why_{{ .Tag }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  filters:
+    exclude: ["^docs:", "^test:"]
+
+release:
+  github:
+    owner: EsmeAbha
+    name: kubectl-why
+  draft: true

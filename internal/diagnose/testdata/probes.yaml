@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: api-readiness, namespace: shop, uid: 11111111-2222-3333-4444-555555555555}
+spec:
+  nodeName: worker-1
+  containers:
+  - name: api
+    image: ghcr.io/acme/api:1.8.0
+    ports: [{name: http, containerPort: 8080}]
+    readinessProbe:
+      httpGet: {path: /ready, port: http}
+      periodSeconds: 5
+      failureThreshold: 3
+status:
+  phase: Running
+  conditions:
+  - {type: Ready, status: "False", reason: ContainersNotReady}
+  containerStatuses:
+  - name: api
+    image: ghcr.io/acme/api:1.8.0
+    imageID: x
+    ready: false
+    started: true
+    restartCount: 0
+    state: {running: {startedAt: "2026-11-20T11:30:00Z"}}
+---
+apiVersion: v1
+kind: Event
+metadata: {name: api-readiness.1, namespace: shop}
+involvedObject: {kind: Pod, name: api-readiness, namespace: shop, uid: 11111111-2222-3333-4444-555555555555, fieldPath: "spec.containers{api}"}
+reason: Unhealthy
+type: Warning
+source: {component: kubelet, host: worker-1}
+message: 'Readiness probe failed: HTTP probe failed with statuscode: 503'
+count: 340
+lastTimestamp: "2026-11-20T11:59:55Z"
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: ledger-liveness, namespace: shop}
+spec:
+  nodeName: worker-2
+  containers:
+  - name: ledger
+    image: ghcr.io/acme/ledger:5.0.1
+    ports: [{containerPort: 9000}]
+    livenessProbe:
+      httpGet: {path: /healthz, port: 8080}
+      initialDelaySeconds: 5
+      periodSeconds: 10
+      failureThreshold: 3
+status:
+  phase: Running
+  containerStatuses:
+  - name: ledger
+    image: ghcr.io/acme/ledger:5.0.1
+    imageID: x
+    ready: false
+    restartCount: 7
+    state:
+      waiting: {reason: CrashLoopBackOff, message: back-off 2m40s}
+    lastState:
+      terminated: {exitCode: 137, reason: Error, startedAt: "2026-11-20T11:55:00Z", finishedAt: "2026-11-20T11:55:41Z"}
+---
+apiVersion: v1
+kind: Event
+metadata: {name: ledger-liveness.1, namespace: shop}
+involvedObject: {kind: Pod, name: ledger-liveness, namespace: shop, fieldPath: "spec.containers{ledger}"}
+reason: Unhealthy
+type: Warning
+message: 'Liveness probe failed: Get "http://10.244.2.17:8080/healthz": dial tcp 10.244.2.17:8080: connect: connection refused'
+count: 21
+lastTimestamp: "2026-11-20T11:55:35Z"
+---
+apiVersion: v1
+kind: Event
+metadata: {name: ledger-liveness.2, namespace: shop}
+involvedObject: {kind: Pod, name: ledger-liveness, namespace: shop, fieldPath: "spec.containers{ledger}"}
+reason: Killing
+type: Normal
+message: Container ledger failed liveness probe, will be restarted
+count: 7
+lastTimestamp: "2026-11-20T11:55:36Z"
+---
+# Named probe port that is not declared: the probe can never succeed.
+apiVersion: v1
+kind: Pod
+metadata: {name: grpc-gw, namespace: shop}
+spec:
+  nodeName: worker-2
+  containers:
+  - name: gw
+    image: ghcr.io/acme/gw:0.9.0
+    ports: [{name: grpc, containerPort: 9090}]
+    readinessProbe:
+      tcpSocket: {port: metrics}
+status:
+  phase: Pending

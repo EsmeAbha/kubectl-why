@@ -1,0 +1,12 @@
+kubernetes
+kubectl
+kubectl-plugin
+krew
+k8s
+troubleshooting
+sre
+devops
+mcp
+claude-code
+debugging
+observability

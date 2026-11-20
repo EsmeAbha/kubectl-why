@@ -1,0 +1,123 @@
+# Three 4-CPU / 16Gi workers (the allocatable an e2-standard-4 / m5.xlarge reports after
+# system reservations), one already running a pod that requests 3 CPU.
+apiVersion: v1
+kind: Node
+metadata:
+  name: worker-1
+  labels: {kubernetes.io/hostname: worker-1, topology.kubernetes.io/zone: eu-west-1a, disktype: hdd}
+status:
+  allocatable: {cpu: 3920m, memory: 14920Mi, pods: "110", ephemeral-storage: 95Gi}
+  capacity: {cpu: "4", memory: 16Gi, pods: "110"}
+  conditions:
+  - {type: Ready, status: "True", reason: KubeletReady, message: kubelet is posting ready status}
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: worker-2
+  labels: {kubernetes.io/hostname: worker-2, topology.kubernetes.io/zone: eu-west-1b, disktype: hdd}
+status:
+  allocatable: {cpu: 3920m, memory: 14920Mi, pods: "110"}
+  conditions:
+  - {type: Ready, status: "True", reason: KubeletReady}
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: worker-3
+  labels: {kubernetes.io/hostname: worker-3, topology.kubernetes.io/zone: eu-west-1c, disktype: hdd}
+status:
+  allocatable: {cpu: 3920m, memory: 14920Mi, pods: "110"}
+  conditions:
+  - {type: Ready, status: "True", reason: KubeletReady}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: batch-worker-7f9c, namespace: shop}
+spec:
+  nodeName: worker-1
+  containers:
+  - name: worker
+    image: ghcr.io/acme/batch:2.4.1
+    resources: {requests: {cpu: "3", memory: 4Gi}}
+status:
+  phase: Running
+---
+# Asks for 6 CPU: more than any node has in total. A classic "6" meant to be "600m".
+apiVersion: v1
+kind: Pod
+metadata:
+  name: api-7d9f8b6c5-x2kqp
+  namespace: shop
+  creationTimestamp: "2026-11-20T11:40:00Z"
+spec:
+  containers:
+  - name: api
+    image: ghcr.io/acme/api:1.8.0
+    resources:
+      requests: {cpu: "6", memory: 2Gi}
+      limits: {memory: 2Gi}
+  - name: envoy
+    image: envoyproxy/envoy:v1.32.1
+    resources: {requests: {cpu: 100m, memory: 128Mi}}
+status:
+  phase: Pending
+  conditions:
+  - type: PodScheduled
+    status: "False"
+    reason: Unschedulable
+    message: '0/3 nodes are available: 3 Insufficient cpu. preemption: 0/3 nodes are available: 3 No preemption victims found for incoming pod.'
+---
+apiVersion: v1
+kind: Event
+metadata: {name: api-7d9f8b6c5-x2kqp.18a7f3c2d1e4b5a6, namespace: shop}
+involvedObject: {kind: Pod, name: api-7d9f8b6c5-x2kqp, namespace: shop}
+reason: FailedScheduling
+type: Warning
+source: {component: default-scheduler}
+message: '0/3 nodes are available: 3 Insufficient cpu. preemption: 0/3 nodes are available: 3 No preemption victims found for incoming pod.'
+count: 14
+lastTimestamp: "2026-11-20T11:58:30Z"
+---
+# Fits a node in total, but only if worker-1's batch pod were not there (needs 2 CPU, 0.92 free on worker-1)
+# and worker-2/3 are excluded by the selector.
+apiVersion: v1
+kind: Pod
+metadata: {name: ssd-cache-0, namespace: shop}
+spec:
+  nodeSelector: {disktype: ssd}
+  containers:
+  - name: redis
+    image: redis:7.4.1
+    resources: {requests: {cpu: 500m, memory: 1Gi}}
+status:
+  phase: Pending
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: zonal-db-0, namespace: shop}
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchExpressions:
+          - {key: topology.kubernetes.io/zone, operator: In, values: [eu-west-1d]}
+  containers:
+  - name: db
+    image: postgres:17.2
+    resources: {requests: {cpu: 500m, memory: 1Gi}}
+status:
+  phase: Pending
+---
+# Fits: proves the simulation does not invent problems for a pod that can be scheduled.
+apiVersion: v1
+kind: Pod
+metadata: {name: small-job-abc12, namespace: shop}
+spec:
+  containers:
+  - name: job
+    image: busybox:1.37
+    resources: {requests: {cpu: 100m, memory: 64Mi}}
+status:
+  phase: Pending

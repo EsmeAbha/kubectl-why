@@ -1,0 +1,20 @@
+{
+  "name": "kubectl-why",
+  "displayName": "kubectl why",
+  "version": "0.1.0",
+  "description": "Explains why Kubernetes pods, deployments, services, PVCs and nodes are unhealthy, with evidence, the fix and the verify command. A /why command, a k8s-troubleshoot skill and a read-only MCP server (kubectl-why mcp). Needs the kubectl-why binary on PATH.",
+  "author": {
+    "name": "Esm-E Moula Chowdhury Abha",
+    "url": "https://github.com/EsmeAbha"
+  },
+  "homepage": "https://github.com/EsmeAbha/kubectl-why",
+  "repository": "https://github.com/EsmeAbha/kubectl-why",
+  "license": "MIT",
+  "keywords": ["kubernetes", "kubectl", "troubleshooting", "sre", "devops", "mcp"],
+  "mcpServers": {
+    "kubectl-why": {
+      "command": "kubectl-why",
+      "args": ["mcp"]
+    }
+  }
+}

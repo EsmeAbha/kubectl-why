@@ -1,0 +1,19 @@
+$ kubectl why svc/frontend
+svc/frontend  namespace why-e2e
+
+✗ error  No endpoints: selector app=webapp matches no pods  [svc-selector-no-match]
+   A Service sends traffic to the pods whose labels match all of spec.selector. None do, so it has
+   no endpoints and connections fail (refused or time out).
+   Evidence
+     • spec.selector: app=webapp
+     • pods in why-e2e matching it: 0
+     • EndpointSlices: 0 slice(s), 0 endpoint(s), 0 ready
+     • closest: pod/web-1 has app=web (selector wants webapp)
+     • closest: pod/api-7c5d9f8b6-aaaaa has app=api (selector wants webapp)
+     • closest: pod/api-7c5d9f8b6-bbbbb has app=api (selector wants webapp)
+   Fix
+     → Make the selector and the pod template labels agree; the closest pods are listed above with the labels that differ.
+     → Remember the selector must match the *pod* labels (spec.template.metadata.labels), not the Deployment's own labels.
+   Verify
+     $ kubectl get endpointslices -n why-e2e -l kubernetes.io/service-name=frontend
+     $ kubectl get pods -n why-e2e -l app=webapp --show-labels

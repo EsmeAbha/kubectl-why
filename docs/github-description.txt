@@ -1,0 +1,1 @@
+🩺 `kubectl why pod/x`: plain-English answers for why pods, deployments, services, PVCs and nodes break, with evidence, the fix and the verify command. 44 rules, tested against a real kube-apiserver. CLI + read-only MCP server + Claude Code plugin. No LLM needed.

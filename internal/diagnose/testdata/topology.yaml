@@ -1,0 +1,71 @@
+# Zones a and b already have 2 replicas each; zone c's only node is cordoned. With
+# maxSkew 1 and DoNotSchedule the next replica may only go to zone c, which it cannot.
+apiVersion: v1
+kind: Node
+metadata:
+  name: node-a
+  labels: {topology.kubernetes.io/zone: zone-a}
+status:
+  allocatable: {cpu: "16", memory: 64Gi, pods: "110"}
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: node-b
+  labels: {topology.kubernetes.io/zone: zone-b}
+status:
+  allocatable: {cpu: "16", memory: 64Gi, pods: "110"}
+---
+apiVersion: v1
+kind: Node
+metadata:
+  name: node-c
+  labels: {topology.kubernetes.io/zone: zone-c}
+spec:
+  unschedulable: true
+  taints:
+  - {key: node.kubernetes.io/unschedulable, effect: NoSchedule}
+status:
+  allocatable: {cpu: "16", memory: 64Gi, pods: "110"}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web-1, namespace: prod, labels: {app: web}}
+spec: {nodeName: node-a, containers: [{name: web, image: nginx:1.27.3}]}
+status: {phase: Running}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web-2, namespace: prod, labels: {app: web}}
+spec: {nodeName: node-a, containers: [{name: web, image: nginx:1.27.3}]}
+status: {phase: Running}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web-3, namespace: prod, labels: {app: web}}
+spec: {nodeName: node-b, containers: [{name: web, image: nginx:1.27.3}]}
+status: {phase: Running}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web-4, namespace: prod, labels: {app: web}}
+spec: {nodeName: node-b, containers: [{name: web, image: nginx:1.27.3}]}
+status: {phase: Running}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: web-5, namespace: prod, labels: {app: web}}
+spec:
+  topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+    labelSelector: {matchLabels: {app: web}}
+  containers: [{name: web, image: nginx:1.27.3}]
+status:
+  phase: Pending
+  conditions:
+  - type: PodScheduled
+    status: "False"
+    reason: Unschedulable
+    message: '0/3 nodes are available: 1 node(s) were unschedulable, 2 node(s) didn''t match pod topology spread constraints. preemption: 0/3 nodes are available: 3 Preemption is not helpful for scheduling.'
