@@ -1,5 +1,7 @@
 # kubectl why
 
+**Website: [kubectl-why.vercel.app](https://kubectl-why.vercel.app)**
+
 **`kubectl why pod/x`: plain-English answers for why pods, deployments, services, PVCs and nodes break, with the evidence, the fix and the command that verifies it.** 44 rules, deterministic, no LLM, read-only. Ships as a kubectl plugin, a read-only MCP server for AI agents, and a Claude Code plugin.
 
 [![ci](https://github.com/EsmeAbha/kubectl-why/actions/workflows/ci.yml/badge.svg)](https://github.com/EsmeAbha/kubectl-why/actions/workflows/ci.yml) ![license MIT](https://img.shields.io/badge/license-MIT-blue)
