@@ -12,6 +12,10 @@ import (
 )
 
 func main() {
+	os.Exit(run())
+}
+
+func run() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	env := cli.Env{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr}
@@ -24,9 +28,7 @@ func main() {
 			env.Color = &on
 		}
 	}
-	code := cli.Run(ctx, os.Args[1:], env)
-	stop()
-	os.Exit(code)
+	return cli.Run(ctx, os.Args[1:], env)
 }
 
 // colorableStdout returns a colour-capable stdout when it is a terminal and NO_COLOR is unset.

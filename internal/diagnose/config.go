@@ -213,7 +213,8 @@ func configRule(id, kind string, wantKey bool) Rule {
 					Verify: []string{fmt.Sprintf("kubectl get %s %s%s", lower, m.r.Name, nsFlag(p.Namespace))}}
 			}
 			f.Severity = sev
-			f.Evidence = append(ev, stateEv...)
+			ev = append(ev, stateEv...)
+			f.Evidence = ev
 			out = append(out, f)
 		}
 		return out

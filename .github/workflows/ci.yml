@@ -24,7 +24,10 @@ jobs:
       - name: golangci-lint (includes staticcheck)
         uses: golangci/golangci-lint-action@v8
         with:
-          version: v2.6
+          # Built from source with this repo's Go (go.mod targets 1.27.4); a release binary
+          # built with an older Go refuses to load the module.
+          version: v2.15.0
+          install-mode: goinstall
 
   test:
     runs-on: ubuntu-latest
@@ -34,7 +37,9 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Download envtest binaries (kube-apiserver, etcd)
-        run: echo "KUBEBUILDER_ASSETS=$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.23 use 1.35.0 --bin-dir ./bin -p path)" >> "$GITHUB_ENV"
+        # setup-envtest prints the path relative to --bin-dir; go test runs each package in its own
+        # directory, so hand it an absolute path.
+        run: echo "KUBEBUILDER_ASSETS=$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.23 use 1.35.0 --bin-dir "$PWD/bin" -p path | xargs realpath)" >> "$GITHUB_ENV"
       - name: Unit, CLI, MCP and envtest integration tests
         run: go test -race -count=1 -v ./...
       - name: Every rule is listed
